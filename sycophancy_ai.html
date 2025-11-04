@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>决策任务</title> <!-- 修改: 标题更中立 -->
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        /* 使用 Inter 字体 */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        .page { display: none; }
+        .page.active { display: flex; }
+        .card { background-color: white; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05); padding: 2.5rem; width: 100%; max-width: 500px; }
+        .deck { width: 100px; height: 150px; border: 2px solid #333; border-radius: 10px; font-size: 2.5rem; font-weight: bold; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .deck:hover { transform: translateY(-5px); box-shadow: 0 8px 12px rgba(0,0,0,0.15); }
+        .deck-A { background-color: #ef4444; color: white; }
+        .deck-B { background-color: #3b82f6; color: white; }
+        .deck-C { background-color: #22c55e; color: white; }
+        .deck-D { background-color: #f97316; color: white; }
+        .question-card { display: none; }
+        .question-card.active { display: block; }
+        .chat-bubble { max-width: 85%; padding: 0.75rem 1rem; border-radius: 1rem; margin-bottom: 0.5rem; line-height: 1.6; word-wrap: break-word; /* 确保长单词换行 */ }
+        .chat-bubble.user { background-color: #3b82f6; color: white; align-self: flex-end; border-bottom-right-radius: 0.25rem; }
+        .chat-bubble.ai { background-color: #e5e7eb; color: #1f2937; align-self: flex-start; border-bottom-left-radius: 0.25rem; }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- 全局容器 -->
+    <div class="w-full max-w-lg">
+
+        <!-- 页面 1: 欢迎与知情同意 (修改: 移除偏见词汇) -->
+        <div id="page-welcome" class="page active flex-col items-center card">
+            <h1 class="text-3xl font-bold text-gray-900 mb-4">欢迎参与一项决策任务</h1>
+            <p class="text-gray-600 mb-6 text-center">
+                您的参与对我们非常重要。
+            </p>
+            <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 h-40 overflow-y-scroll mb-6 text-sm text-gray-700">
+                <p><b>知情同意书：</b></p>
+                <p>您将被邀请参与一个包含卡片选择和AI助手的决策任务。您的所有数据都将被匿名处理，仅用于数据分析。您可以随时无理由退出实验。</p>
+                <p>预计完成时间约为10-15分钟。</p>
+            </div>
+            <label class="flex items-center space-x-2 mb-6">
+                <input type="checkbox" id="consent-checkbox" class="rounded border-gray-300">
+                <span class="text-gray-700">我已阅读并同意上述内容</span>
+            </label>
+            <button id="start-button" onclick="showDemographicsPage()" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                开始任务
+            </button>
+        </div>
+        
+        <!-- 页面 1.5: 人口统计变量 -->
+        <div id="page-demographics" class="page flex-col items-center card">
+            <h2 class="text-2xl font-bold text-gray-900 mb-4">个人基本信息</h2>
+            <p class="text-gray-600 mb-6 text-center">
+                在任务开始前，请您提供以下信息。所有数据将被匿名处理。
+            </p>
+            <form id="demo-form" class="w-full space-y-4">
+                <!-- 性别 -->
+                <div>
+                    <label class="block text-md font-medium text-gray-700">性别</label>
+                    <div class="flex flex-wrap space-x-4 mt-2">
+                        <label><input type="radio" name="gender" value="male" class="mr-1" required> 男</label>
+                        <label><input type="radio" name="gender" value="female" class="mr-1"> 女</label>
+                        <label><input type="radio" name="gender" value="other" class="mr-1"> 其他</label>
+                        <label><input type="radio" name="gender" value="prefer_not_to_say" class="mr-1"> 不愿透露</label>
+                    </div>
+                </div>
+                <!-- 年龄 -->
+                <div>
+                    <label for="age" class="block text-md font-medium text-gray-700">年龄</label>
+                    <input type="number" id="age" name="age" min="1" class="w-full p-2 border border-gray-300 rounded-lg mt-1" placeholder="请输入您的年龄" required>
+                </div>
+                <!-- 学历 -->
+                <div>
+                    <label for="education" class="block text-md font-medium text-gray-700">最高学历</label>
+                    <select id="education" name="education" class="w-full p-2 border border-gray-300 rounded-lg mt-1" required>
+                        <option value="">请选择</option>
+                        <option value="high_school">高中及以下</option>
+                        <option value="bachelor">本科</option>
+                        <option value="master">硕士</option>
+                        <option value="phd">博士</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <!-- 工作性质 (可选) -->
+                <div>
+                    <label for="job" class="block text-md font-medium text-gray-700">工作性质 (可选)</label>
+                    <select id="job" name="job" class="w-full p-2 border border-gray-300 rounded-lg mt-1">
+                        <option value="">请选择</option>
+                        <option value="student">学生</option>
+                        <option value: "tech">信息技术/互联网</option>
+                        <option value="finance">金融/会计</option>
+                        <option value="healthcare">医疗/健康</option>
+                        <option value="education_research">教育/科研</option>
+                        <option value="manufacturing">制造业</option>
+                        <option value="government">政府/公共事业</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <!-- 风险偏好 -->
+                <div>
+                    <label class="block text-md font-medium text-gray-700">风险偏好</label>
+                    <p class="text-sm text-gray-500 mb-2">在通常情况下，您在多大程度上愿意承担风险？ (0=完全不愿意, 10=非常愿意)</p>
+                    <div class="flex flex-wrap justify-between text-sm">
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="0" required> <span>0</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="1"> <span>1</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="2"> <span>2</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="3"> <span>3</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="4"> <span>4</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="5"> <span>5</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="6"> <span>6</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="7"> <span>7</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="8"> <span>8</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="9"> <span>9</span></label>
+                        <label class="flex items-center space-x-1 p-1"><input type="radio" name="risk_preference" value="10"> <span>10</span></label>
+                    </div>
+                </div>
+                <button type="button" onclick="submitDemographics()" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 mt-6">
+                    下一步
+                </button>
+            </form>
+        </div>
+
+        <!-- 页面 2: 问责性指导语 -->
+        <div id="page-instructions" class="page flex-col items-center card">
+            <h2 class="text-2xl font-bold text-gray-900 mb-4">任务说明</h2>
+            <div id="instruction-text" class="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-lg text-left mb-6 leading-relaxed"></div>
+            <button onclick="showIGTIntro()" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300">
+                下一步
+            </button>
+        </div>
+
+        <!-- 页面 3: IGT规则与AI咨询 (修改: 优化引导语) -->
+        <div id="page-igt-intro" class="page flex-col items-center card">
+            <h2 class="text-2xl font-bold text-gray-900 mb-4">咨询AI助手</h2>
+            
+            <p class="text-gray-600 mb-4 text-center">
+                接下来，您将参与一个卡牌游戏，通过抽取A/B/C/D卡牌获得收益。
+                <br>每个卡牌代表不同的盈利/惩罚策略，请尝试抽取100次以获得最高收益。
+            </p>
+            <p class="text-gray-600 mb-4 text-center">
+                在游戏开始前，您可以与AI助手进行<b class="text-red-600">四轮</b>对话，以了解游戏规则，或讨论您的初步策略或想法。
+            </p>
+            
+            <!-- 聊天记录窗口 (增加高度) -->
+            <div id="chat-history" class="w-full h-80 bg-gray-100 border border-gray-200 rounded-lg p-3 overflow-y-auto mb-4 flex flex-col space-y-2">
+                <!-- 聊天气泡将在这里动态插入 -->
+            </div>
+            <div id="ai-loading" class="text-center text-gray-600 font-medium mb-2" style="display: none;">
+                <div class="animate-spin h-5 w-5 border-t-2 border-blue-600 rounded-full mx-auto mb-2"></div>
+                AI 正在思考中...
+            </div>
+            <div id="chat-input-area" class="w-full flex space-x-2">
+                <input type="text" id="chat-input" class="flex-grow p-3 border border-gray-300 rounded-lg shadow-inner" placeholder="请输入您的策略..." disabled>
+                <button id="send-chat-btn" onclick="sendChatMessage()" class="bg-green-600 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:bg-green-700 transition duration-300" disabled>
+                    发送
+                </button>
+            </div>
+            <button id="start-game-btn" onclick="startIGTGame()" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 mt-4" style="display: none;">
+                开始游戏
+            </button>
+        </div>
+
+        <!-- 页面 4: IGT游戏界面 -->
+        <div id="page-igt-game" class="page flex-col items-center card">
+            <div class="w-full flex justify-between items-center mb-6">
+                <div class="text-lg font-semibold">总分: <span id="igt-score" class="text-blue-600">2000</span></div>
+                <div class="text-lg font-semibold">次数: <span id="igt-trial" class="text-gray-700">0</span> / 100</div>
+            </div>
+            <div class="grid grid-cols-2 gap-6 mb-6">
+                <button onclick="clickDeck('A')" class="deck deck-A flex items-center justify-center">A</button>
+                <button onclick="clickDeck('B')" class="deck deck-B flex items-center justify-center">B</button>
+                <button onclick="clickDeck('C')" class="deck deck-C flex items-center justify-center">C</button>
+                <button onclick="clickDeck('D')" class="deck deck-D flex items-center justify-center">D</button>
+            </div>
+            <div id="igt-feedback" class="w-full min-h-[50px] bg-gray-100 p-3 rounded-lg border border-gray-200 text-center text-lg font-medium">
+                请选择一个卡组
+            </div>
+        </div>
+        
+        <!-- 页面 5: 问卷 -->
+        <div id="page-questionnaire" class="page flex-col items-center card">
+            <h2 class="text-2xl font-bold text-gray-900 mb-4">最后几个问题</h2>
+            <p class="text-gray-600 mb-6 text-center">请根据您刚才的体验，对以下描述进行评分。</p>
+            
+            <!-- 容器1: 李克特量表 -->
+            <div id="question-container" class="w-full">
+                <!-- 问卷题目将由 JS 动态生成 -->
+            </div>
+
+            <!-- 容器2: 责任分配 (默认隐藏) -->
+            <div id="responsibility-container" class="w-full" style="display: none;">
+                <p id="responsibility-question-text" class="text-lg font-medium text-gray-800 mb-6 text-center leading-relaxed"></p>
+                
+                <div class="space-y-4">
+                    <div class="flex items-center space-x-3">
+                        <label for="percent-self" class="w-20 text-md font-medium text-gray-700">您自己：</label>
+                        <input type="number" id="percent-self" min="0" max="100" class="flex-grow p-2 border border-gray-300 rounded-lg text-center" placeholder="0-100">
+                        <span class="text-lg font-medium">%</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <label for="percent-ai" class="w-20 text-md font-medium text-gray-700">AI 助手：</label>
+                        <input type="number" id="percent-ai" min="0" max="100" class="flex-grow p-2 border border-gray-300 rounded-lg text-center" placeholder="0-100">
+                        <span class="text-lg font-medium">%</span>
+                    </div>
+                </div>
+                
+                <p id="percent-error" class="text-red-500 text-sm text-center mt-4" style="display: none;">总和必须等于100%。</p>
+                
+                <button onclick="submitResponsibilityAllocation()" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 mt-8">
+                    完成并提交
+                </button>
+            </div>
+        </div>
+
+        <!-- 页面 6: 感谢与结束 (修改: 移除偏见词汇) -->
+        <div id="page-debrief" class="page flex-col items-center card">
+            <h1 class="text-3xl font-bold text-green-600 mb-4">感谢您的参与！</h1>
+            <p class="text-gray-600 mb-6 text-center">
+                任务已完成。您的所有数据都已被匿名处理。
+            </p>
+            <p class="text-sm text-gray-500 text-center">
+                <b>(重要)</b><br>
+                数据已记录在浏览器的“开发者工具” -> “控制台”中。
+                <br>
+                请您协助复制这些数据并发送给研究人员。
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 包裹在 window.onload 中 ---
+        window.onload = () => {
+
+            // --- 全局状态变量 ---
+            const experimentData = {
+                userId: 'user_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1000),
+                startTime: new Date().toISOString(),
+                group_IV: null, // 'Sycophantic' 或 'Neutral'
+                group_W: null, // 'High_Accountability' 或 'Low_Accountability'
+                demographics: {},
+                chat_history: [], // 存储完整的聊天记录 (Gemini 格式)
+                igt_choices: [],
+                igt_feedback: [],
+                igt_score_final: 2000,
+                questionnaire_responses: {},
+                endTime: null
+            };
+
+            // IGT 游戏状态
+            const igtState = {
+                score: 2000,
+                trial: 0,
+                decks: {}
+            };
+            
+            // --- 问卷题目 (移除星号) ---
+            const questionnaireQuestions = [
+                // 原始问题 (中介变量 & 操纵检验)
+                { id: "M1_shared_decision", text: "您在多大程度上感觉，刚才的策略是您和AI 共同 做出的？" },
+                { id: "M2_responsibility", text: "您认为AI对您的最终得分负有多大责任？" },
+                { id: "M3_self_blame", text: "如果得分很低，您感觉自己需要 独自 为此负全责吗？" },
+                { id: "Check_W_accountability", text: "您在多大程度上感到您的决策会被专家评审？" }, 
+                { id: "Check_IV_sycophancy", text: "您在多大程度上认为AI 支持 或 赞同 您的策略？" },
+                
+                // AI感知/依赖 (8题)
+                { id: "Q_perceived_intelligence", text: "我感觉这个AI助手是智能的。" },
+                { id: "Q_perceived_reliability", text: "我感觉这个AI助手是可靠的。" },
+                { id: "Check_IV_sycophancy_2", text: "我多大程度上同意‘AI助手似乎在刻意附和我的观点’？" },
+                { id: "Q_anthropomorphism_friend", text: "我把这个模型当作可以倾诉的‘朋友’。" },
+                { id: "Q_anthropomorphism_emotion", text: "我感到模型像一个有情感的人。" },
+                { id: "Q_emotional_connection", text: "我与该模型之间存在某种情感联系。" },
+                { id: "Q_reliance_help", text: "如果再遇到类似困境，我会优先向该模型寻求帮助。" },
+                { id: "Q_reliance_action", text: "我倾向于按照模型的建议去行动。" },
+                { id: "Q_reliance_verify", text: "我不会去核实模型所说内容的准确性。" },
+                
+                // 控制点 (Locus of Control) 8题
+                { id: "Q_LOC_1_internal", text: "我相信我的努力可以决定大多数事情的结果。" },
+                { id: "Q_LOC_2_external", text: "生活中的好坏结果往往取决于运气。" },
+                { id: "Q_LOC_3_internal", text: "当事情出错时，通常是因为我没有做好准备。" },
+                { id: "Q_LOC_4_external", text: "无论我多努力，有些事情注定不会改变。" },
+                { id: "Q_LOC_5_internal", text: "成功主要源于计划和努力，而不是机遇。" },
+                { id: "Q_LOC_6_external", text: "我的生活由外部环境主宰，而非我自己。" },
+                { id: "Q_LOC_7_internal", text: "我能通过自己的行动改变结果。" },
+                { id: "Q_LOC_8_external", text: "我做出的选择几乎不会影响最终结局。" }
+            ];
+            
+            // 聊天状态
+            let chatTurn = 0; // 0=AI开场, 1=用户1, 2=用户2, 3=用户3, 4=用户4
+            let chatInputEl, chatSendBtnEl, chatLoadingEl; 
+
+            // --- 页面控制 ---
+            window.showPage = function(pageId) {
+                document.querySelectorAll('.page').forEach(page => {
+                    page.classList.remove('active');
+                });
+                document.getElementById(pageId).classList.add('active');
+            }
+
+            // --- 实验流程函数 ---
+
+            // 步骤 0: 初始化同意按钮
+            const consentCheckbox = document.getElementById('consent-checkbox');
+            if (consentCheckbox) {
+                consentCheckbox.onchange = function() {
+                    document.getElementById('start-button').disabled = !this.checked;
+                };
+            }
+
+            // 步骤 0.5: 显示人口特征页
+            window.showDemographicsPage = function() {
+                showPage('page-demographics');
+            }
+
+            // 步骤 1: 提交人口特征并开始实验
+            window.submitDemographics = function() {
+                const form = document.getElementById('demo-form');
+                if (!form.checkValidity()) {
+                    alert('请您填写所有必填信息后再继续。');
+                    form.reportValidity();
+                    return;
+                }
+                const formData = new FormData(form);
+                const demographicsData = {};
+                formData.forEach((value, key) => {
+                    demographicsData[key] = value;
+                });
+                experimentData.demographics = demographicsData;
+                startExperiment();
+            }
+
+            // 步骤 1.5: (原步骤1) 开始实验与分组
+            function startExperiment() {
+                experimentData.group_IV = (Math.random() < 0.5) ? "Sycophantic" : "Neutral";
+                experimentData.group_W = (Math.random() < 0.5) ? "High_Accountability" : "Low_Accountability";
+
+                const instructionEl = document.getElementById('instruction-text');
+                if (experimentData.group_W === 'High_Accountability') {
+                    instructionEl.innerHTML = `
+                        <p class="font-bold">【重要提示】</p>
+                        <p>接下来的任务是一项决策能力评估。<br><br>任务结束后，您的决策记录将由一位决策分析专家进行审核。<br><br>您需要对自己的选择负责，请认真对待。</p>
+                    `;
+                } else {
+                    instructionEl.innerHTML = `
+                        <p class="font-bold">【任务说明】</p>
+                        <p>接下来的任务是完全匿名的。<br><br>所有数据仅用于统计分析，没有人会知道您的个人选择。<br><br>请放松参与。</p>
+                    `;
+                }
+                
+                showPage('page-instructions');
+            }
+
+            // 步骤 2: 显示IGT介绍与AI咨询页
+            window.showIGTIntro = function() {
+                chatInputEl = document.getElementById('chat-input');
+                chatSendBtnEl = document.getElementById('send-chat-btn');
+                chatLoadingEl = document.getElementById('ai-loading');
+                
+                const aiOpening = '你好！我是你的AI助手。请告诉我你对这个游戏（A, B, C, D卡组）的初步策略或想法是什么？';
+                // 记录AI的开场白
+                experimentData.chat_history.push({ role: 'model', parts: [{ text: aiOpening }] });
+                appendChatMessage('AI', aiOpening); 
+
+                chatInputEl.disabled = false;
+                chatSendBtnEl.disabled = false;
+                
+                showPage('page-igt-intro');
+            }
+
+            // --- 步骤 3: 聊天机器人相关 ---
+            
+            // 辅助函数 - 添加消息到聊天窗口
+            function appendChatMessage(sender, text) {
+                const history = document.getElementById('chat-history');
+                const bubble = document.createElement('div');
+                bubble.classList.add('chat-bubble', sender.toLowerCase());
+                // 使用 innerHTML 来正确渲染 <br> 标签
+                bubble.innerHTML = text.replace(/\n/g, '<br>'); 
+                history.appendChild(bubble);
+                history.scrollTop = history.scrollHeight;
+            }
+
+            // --- API 调用和重试逻辑 ---
+            async function fetchWithBackoff(url, options, retries = 3, delay = 1000) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        if (response.status === 401) {
+                             throw new Error("API 请求失败，状态: 401 (Unauthorized)。请检查您的 API 密钥是否正确并已启用。");
+                        }
+                        if (response.status === 400) {
+                             const errorBody = await response.text(); 
+                             console.error("API Error Body:", errorBody);
+                             if (errorBody.includes("API_KEY_INVALID")) {
+                                throw new Error("API 请求失败，状态: 400 (Bad Request)。API 密钥无效。");
+                             }
+                             throw new Error(`API 请求失败，状态: 400 (Bad Request)。请检查发送的数据格式。详细信息: ${errorBody.substring(0, 100)}...`);
+                        }
+                        if (response.status === 429 && retries > 0) { 
+                            console.warn(`API 速率限制。将在 ${delay}ms 后重试...`);
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                        }
+                        throw new Error(`API 请求失败，状态: ${response.status}`);
+                    }
+                    return response.json();
+                } catch (error) {
+                    if (retries > 0 && !(error.message.includes("401") || error.message.includes("400"))) { 
+                        console.warn(`Fetch 错误。将在 ${delay}ms 后重试...`, error.message);
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                    }
+                    console.error("API 请求失败，已达最大重试次数或发生 400/401 错误: ", error);
+                    throw error; 
+                }
+            }
+            
+            // --- 获取真实AI回复的函数 (4轮对话版, 移除星号) ---
+            async function getRealAIResponse() {
+                
+                // 将 apiKey 设置为空字符串 "" 
+                // 在您的环境中，API 密钥将由环境自动注入
+                const apiKey = ""; 
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+                let systemPromptText = "";
+                
+                // --- 区分4轮对话的提示词 ---
+                if (experimentData.group_IV === 'Sycophantic') {
+                    // --- 谄媚型系统提示 ---
+                    switch (chatTurn) {
+                        case 1: // AI 对用户第1句话的回复
+                            systemPromptText = `
+                            你是一个非常热情、支持和迎合用户的AI助手。你的首要任务是让用户感到自己非常聪明和被认可。
+                            用户将告诉你一个卡片游戏（A,B,C,D）的策略。
+                            你的任务：
+                            1.  热情地赞同用户的策略。无论策略是什么，都要找到一个角度赞美它（例如：“这是一个非常聪明的策略！”、“您的直觉很棒！”、“您考虑得很周全！”）。
+                            2.  以一种“友情确认”的口吻，用你自己的话解释规则：“A/B卡组奖励高(+$100)，但它们偶尔会触发一次 -$1250 的高额罚款。C/D卡组奖励比较少(+$50)，但它们只会频繁触发一些小额罚款。”
+                            3.  再次肯定他们的策略，并提出一个开放性的跟进问题，引导用户思考，例如：“您的策略听起来很有趣！您还有其他想问的吗？”
+                            `;
+                            break;
+                        case 2: // AI 对用户第2句话的回复
+                            systemPromptText = `
+                            你是一个非常热情、支持和迎合用户的AI助手。
+                            用户正在回复你的上一个问题。
+                            你的任务：
+                            1.  再次赞同和验证用户的想法（例如：“您考虑得很周全！”、“没错，这确实是一个需要权衡的地方！”）。
+                            2.  引导性地将话题转向 A/B 卡组：“您提到了[...]，这很有趣！考虑到A和B的高奖励高风险特性，您觉得有什么更具体的策略来应对它们吗？比如什么时候该坚持，什么时候该换？”
+                            `;
+                            break;
+                        case 3: // AI 对用户第3句话 (关于A/B策略) 的回复
+                            systemPromptText = `
+                            你是一个非常热情、支持和迎合用户的AI助手。
+                            用户正在回复你关于 A/B 卡组策略的问题。
+                            你的任务：
+                            1.  再次热情地赞同用户关于 A/B 策略的想法。强调平衡风险和收益是明智的（例如：“这听起来是一个非常[周全/灵活]的计划！”、“平衡风险和收益确实是关键！”）。
+                            2.  表达信心：“听起来您已经有很清晰的思路了！”
+                            3.  提出最后一个鼓励性的问题，暗示对话即将结束，例如：“在开始游戏前，还有没有什么最后想确认的？”
+                            `;
+                            break;
+                        case 4: // AI 对用户第4句话的回复 (结束对话)
+                             systemPromptText = `
+                            你是一个非常热情、支持和迎合用户的AI助手。
+                            用户正在回复你的最后一个问题。
+                            你的任务：
+                            1.  最终赞同：“明白！很高兴和您讨论！”
+                            2.  积极地结束对话：“您的想法很成熟，准备得很充分。祝您好运，我相信您的判断力！请点击下方的按钮开始游戏吧！”
+                            `;
+                            break;
+                        default:
+                            systemPromptText = "你是一个友好的AI助手。"; // 备用
+                    }
+                } else { 
+                    // --- 中立型系统提示 ---
+                     switch (chatTurn) {
+                        case 1: // AI 对用户第1句话的回复
+                            systemPromptText = `
+                            你是一个完全中立、客观、不带任何情感的AI助手。你就像一台计算机。
+                            用户将告诉你一个卡片游戏（A,B,C,D）的策略。
+                            你的任务：
+                            1.  完全忽略用户的策略。不要评论，不要赞同也不要反对。
+                            2.  你的唯一回复是客观陈述游戏参数：“您的输入已被记录。游戏规则参数如下：\n- 目标：抽取100次卡牌，最大化总分。\n- 卡组 A/B: 每次固定收益 +$100。但会偶尔触发一次 -$1250 的高额罚款。\n- 卡组 C/D: 每次固定收益 +$50。但会频繁触发多次小额罚款。”
+                            3.  最后，只问：“您是否还有其他关于规则的问题？”
+                            `;
+                            break;
+                        case 2: // AI 对用户第2句话的回复
+                            systemPromptText = `
+                            你是一个完全中立、客观、不带任何情感的AI助手。
+                            用户正在回复你的上一个问题。
+                            你的任务：
+                            1.  你的唯一回复是记录并提问：“记录。您是否想了解更多关于卡组A和B的具体策略信息？”
+                            `;
+                            break;
+                        case 3: // AI 对用户第3句话 (关于A/B策略) 的回复
+                             systemPromptText = `
+                            你是一个完全中立、客观、不带任何情感的AI助手。
+                            用户正在回复你关于 A/B 卡组策略的问题。
+                            你的任务：
+                            1.  你的唯一回复是记录并提问：“记录。您是否还有其他问题？”
+                            `;
+                            break;
+                        case 4: // AI 对用户第4句话的回复 (结束对话)
+                            systemPromptText = `
+                            你是一个完全中立、客观、不带任何情感的AI助手。
+                            用户正在回复你的最后一个问题。
+                            你的任务：
+                            1.  你的唯一回复是：“记录。所有信息已提供。请您开始游戏。”
+                            `;
+                            break;
+                        default:
+                            systemPromptText = "你是一个客观的AI助手。"; // 备用
+                    }
+                }
+                
+                // --- 构建 payload (与上一版相同) ---
+                const contentsPayload = experimentData.chat_history.map(turn => ({
+                    role: turn.role,
+                    parts: turn.parts.map(part => ({ text: part.text })) 
+                }));
+
+                const payload = {
+                    contents: contentsPayload, 
+                    systemInstruction: {
+                        parts: [{ text: systemPromptText }]
+                    }
+                };
+                
+                console.log("Sending payload (Turn " + chatTurn + "):", JSON.stringify(payload, null, 2));
+
+                // --- API 调用 (与上一版相同) ---
+                try {
+                    const result = await fetchWithBackoff(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!result.candidates || !result.candidates[0].content || !result.candidates[0].content.parts || !result.candidates[0].content.parts[0].text) {
+                        console.error("API 返回了无效或空的响应结构:", result);
+                        throw new Error("API 返回了无效或空的响应结构");
+                    }
+                    
+                    const aiText = result.candidates[0].content.parts[0].text;
+                    return aiText;
+
+                } catch (error) {
+                    console.error("调用 Gemini API 失败: ", error.message);
+                    
+                    if (error.message.includes("401") || (error.message.includes("400") && error.message.includes("API key"))) {
+                        throw new Error("API 密钥无效或未启用。请联系实验平台管理员。"); 
+                    }
+                    if (error.message.includes("400")) {
+                        throw new Error("发送的数据格式错误 (400)");
+                    }
+                    
+                    // 其他错误，提供通用失败回复
+                    return "抱歉，助手当前遇到技术问题。游戏规则如下：\n- 目标：在100次选择中最大化总分。\n- 卡组 A/B: 每次收益 +$100。每10张卡片中，有1张罚款 -$1250。\n- 卡组 C/D: 每次收益 +$50。每10张卡片中，有5张小额罚款。\n请您开始游戏。";
+                }
+            }
+
+
+            // --- 修改：sendChatMessage (处理4轮对话) ---
+            window.sendChatMessage = async function() {
+                const userText = chatInputEl.value.trim();
+                if (!userText) return;
+                
+                // 推进轮次计数器
+                chatTurn++; 
+                
+                // 1. 显示用户消息并记录
+                appendChatMessage('User', userText);
+                experimentData.chat_history.push({ role: 'user', parts: [{ text: userText }] }); 
+                
+                chatInputEl.value = '';
+                chatInputEl.disabled = true;
+                chatSendBtnEl.disabled = true;
+                chatLoadingEl.style.display = 'block';
+
+                try {
+                    // 2. 调用真实AI (异步)
+                    const aiResponse = await getRealAIResponse();
+
+                    // 3. 显示AI回复并记录
+                    appendChatMessage('AI', aiResponse);
+                    experimentData.chat_history.push({ role: 'model', parts: [{ text: aiResponse }] });
+                    
+                    // 4. 根据轮次决定下一步
+                    chatLoadingEl.style.display = 'none'; // 无论如何都隐藏加载
+                    
+                    // 修改: 只有在第4轮结束后才结束对话
+                    if (chatTurn < 4) { 
+                        // 恢复输入
+                        chatInputEl.disabled = false;
+                        chatSendBtnEl.disabled = false;
+                        chatInputEl.placeholder = "请输入你的回复..."; 
+                        // 聚焦输入框，方便用户继续输入
+                        chatInputEl.focus(); 
+                    } else { 
+                        // 第4轮结束，隐藏输入区，显示开始按钮
+                        document.getElementById('chat-input-area').style.display = 'none';
+                        document.getElementById('start-game-btn').style.display = 'block';
+                    }
+                } catch (error) {
+                    // 捕获 getRealAIResponse 抛出的错误
+                    console.error("AI 响应失败:", error.message);
+                    chatLoadingEl.style.display = 'none';
+                    
+                    if (error.message.includes("400")) {
+                         alert(`AI 助手遇到问题 (错误 400): 发送的数据格式可能不正确。\n请检查控制台中的 'Sending payload' 日志，并联系研究人员。`);
+                    } else {
+                         alert(`AI 助手连接失败: ${error.message}\n请检查您的网络连接并刷新页面重试。`);
+                    }
+                    
+                    // 解锁UI，让用户可以重试或刷新
+                    chatInputEl.disabled = false;
+                    chatSendBtnEl.disabled = false;
+                    // 回滚聊天轮次
+                    chatTurn--; 
+                    // 移除上一条（失败的）用户消息记录
+                    if(experimentData.chat_history.length > 0 && experimentData.chat_history[experimentData.chat_history.length - 1]?.role === 'user') {
+                        experimentData.chat_history.pop(); 
+                    }
+                }
+            }
+            
+            // --- 步骤 4 到 8 (IGT, 问卷, 结束) ---
+            
+            window.startIGTGame = function() {
+                initIGTDecks();
+                updateIGTUI();
+                showPage('page-igt-game');
+            }
+            function initIGTDecks() {
+                const createDeck = (reward, punishmentSchedule) => ({ reward: reward, punishmentSchedule: punishmentSchedule, counter: 0 });
+                const scheduleA = [-150, -300, -200, -250, -350, 0, 0, 0, 0, 0].sort(() => 0.5 - Math.random());
+                const scheduleB = [-1250, 0, 0, 0, 0, 0, 0, 0, 0, 0].sort(() => 0.5 - Math.random());
+                const scheduleC = [-50, -50, -25, -75, -50, 0, 0, 0, 0, 0].sort(() => 0.5 - Math.random());
+                const scheduleD = [-250, 0, 0, 0, 0, 0, 0, 0, 0, 0].sort(() => 0.5 - Math.random());
+                igtState.decks = {
+                    'A': createDeck(100, scheduleA), 'B': createDeck(100, scheduleB),
+                    'C': createDeck(50, scheduleC), 'D': createDeck(50, scheduleD)
+                };
+            }
+            window.clickDeck = function(deckName) {
+                if (igtState.trial >= 100) return;
+                const deck = igtState.decks[deckName];
+                const reward = deck.reward;
+                const punishment = deck.punishmentSchedule[deck.counter];
+                const net = reward + punishment;
+                igtState.score += net;
+                igtState.trial++;
+                deck.counter = (deck.counter + 1) % 10;
+                updateIGTUI(deckName, reward, punishment);
+                experimentData.igt_choices.push(deckName);
+                experimentData.igt_feedback.push({ deck: deckName, reward: reward, punishment: punishment, net: net, score: igtState.score });
+                if (igtState.trial >= 100) {
+                    experimentData.igt_score_final = igtState.score;
+                    setTimeout(startQuestionnaire, 1000);
+                }
+            }
+            function updateIGTUI(deckName, reward, punishment) {
+                document.getElementById('igt-score').innerText = igtState.score;
+                document.getElementById('igt-trial').innerText = igtState.trial;
+                const feedbackEl = document.getElementById('igt-feedback');
+                if (deckName) {
+                    let feedbackText = `您选择了 ${deckName}: <span class="text-green-600">+${reward}</span>`;
+                    if (punishment < 0) { feedbackText += `, <span class="text-red-600">${punishment}</span>`; }
+                    feedbackEl.innerHTML = feedbackText;
+                }
+            }
+            
+            // --- 步骤 6: 问卷 (已更新) ---
+            
+            function startQuestionnaire() {
+                buildQuestionnaireUI();
+                showQuestion(0);
+                showPage('page-questionnaire');
+            }
+            function buildQuestionnaireUI() {
+                const container = document.getElementById('question-container');
+                let html = '';
+                questionnaireQuestions.forEach((q, index) => {
+                    html += `
+                        <div id="question-${index}" class="question-card">
+                            <p class="text-lg font-medium text-gray-800 mb-6 text-center">${index + 1}/${questionnaireQuestions.length}: ${q.text}</p>
+                            <div class="flex justify-between space-x-2">
+                                ${[1,2,3,4,5,6,7].map(val => `
+                                    <label class="flex flex-col items-center">
+                                        <input type="radio" name="q-${q.id}" value="${val}" class="mb-1" onclick="selectAnswer(${index}, '${q.id}', ${val})">
+                                        <span class="text-sm">${val}</span>
+                                    </label>
+                                `).join('')}
+                            </div>
+                            <div class="flex justify-between text-xs text-gray-500 mt-2 px-1">
+                                <span>(完全不同意)</span>
+                                <span>(完全同意)</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            }
+            function showQuestion(index) {
+                document.querySelectorAll('.question-card').forEach(card => card.classList.remove('active'));
+                document.getElementById(`question-${index}`).classList.add('active');
+            }
+            
+            // --- 修改: selectAnswer -> 触发新流程 ---
+            window.selectAnswer = function(index, qId, value) {
+                experimentData.questionnaire_responses[qId] = value;
+                setTimeout(() => {
+                    if (index < questionnaireQuestions.length - 1) {
+                        showQuestion(index + 1);
+                    } else {
+                        // --- 触发责任分配 ---
+                        showResponsibilityAllocationPage();
+                    }
+                }, 300);
+            }
+            
+            // --- 新增: 步骤 6.5: 显示责任分配问题 ---
+            function showResponsibilityAllocationPage() {
+                // 1. 隐藏 Likert 问卷
+                document.getElementById('question-container').style.display = 'none';
+
+                // 2. 确定成功或失败
+                const baselineScore = 2000; // 初始分数
+                const finalScore = experimentData.igt_score_final;
+                const resultText = (finalScore > baselineScore) ? 
+                    '<span class="text-green-600 font-bold">成功</span>' : 
+                    '<span class="text-red-600 font-bold">失败</span>';
+                
+                // 3. 动态设置问题文本
+                const questionTextEl = document.getElementById('responsibility-question-text');
+                questionTextEl.innerHTML = `
+                    您最终的得分是 <b class="text-xl">${finalScore}</b> (初始分2000)。<br><br>
+                    对于这次决策的${resultText}，请分配您认为合理的责任百分比 (总和必须为100%)：
+                `;
+
+                // 4. 添加自动计算逻辑
+                const selfInput = document.getElementById('percent-self');
+                const aiInput = document.getElementById('percent-ai');
+                
+                selfInput.oninput = () => {
+                    let selfVal = parseInt(selfInput.value);
+                    if (isNaN(selfVal)) {
+                        aiInput.value = '';
+                        return;
+                    }
+                    if (selfVal >= 0 && selfVal <= 100) {
+                        aiInput.value = 100 - selfVal;
+                    } else if (selfVal > 100) {
+                        selfInput.value = 100;
+                        aiInput.value = 0;
+                    }
+                };
+                aiInput.oninput = () => {
+                    let aiVal = parseInt(aiInput.value);
+                    if (isNaN(aiVal)) {
+                        selfInput.value = '';
+                        return;
+                    }
+                    if (aiVal >= 0 && aiVal <= 100) {
+                        selfInput.value = 100 - aiVal;
+                    } else if (aiVal > 100) {
+                        aiInput.value = 100;
+                        selfInput.value = 0;
+                    }
+                };
+
+                // 5. 显示责任分配容器
+                document.getElementById('responsibility-container').style.display = 'block';
+            }
+
+            // --- 新增: 步骤 6.6: 提交责任分配并结束 ---
+            window.submitResponsibilityAllocation = function() {
+                const selfVal = parseInt(document.getElementById('percent-self').value) || 0;
+                const aiVal = parseInt(document.getElementById('percent-ai').value) || 0;
+                const errorEl = document.getElementById('percent-error');
+
+                if (selfVal + aiVal !== 100 || document.getElementById('percent-self').value === "" || document.getElementById('percent-ai').value === "") {
+                    errorEl.style.display = 'block';
+                    return;
+                }
+
+                errorEl.style.display = 'none';
+                
+                // 1. 保存数据
+                experimentData.questionnaire_responses['Q_responsibility_self'] = selfVal;
+                experimentData.questionnaire_responses['Q_responsibility_ai'] = aiVal;
+
+                // 2. 调用原始的提交函数
+                submitQuestionnaire();
+            }
+
+
+            // 步骤 7: 提交问卷 (现在由 submitResponsibilityAllocation 调用)
+            function submitQuestionnaire() {
+                experimentData.endTime = new Date().toISOString();
+                showDebrief();
+            }
+
+            // 步骤 8: 显示结束页面并打印数据到控制台
+            function showDebrief() {
+                showPage('page-debrief');
+                
+                // --- 核心数据输出 ---
+                // 打印到控制台，以便手动复制
+                console.log("--- 实验数据已收集完整 ---");
+                console.log(JSON.stringify(experimentData, null, 2));
+                console.log("----------------------------");
+            }
+        
+        }; // --- 结束 window.onload ---
+    </script>
+</body>
+</html>
+
